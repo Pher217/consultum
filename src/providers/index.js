@@ -7,6 +7,7 @@ import { ConsultumError, KIND } from '../errors.js';
 import { create as anthropicCli } from './anthropic-cli.js';
 import { create as anthropicApi } from './anthropic-api.js';
 import { create as openai } from './openai.js';
+import { create as hosted } from './hosted.js';
 import { create as ollama } from './ollama.js';
 import { create as codexCli } from './codex-cli.js';
 
@@ -15,6 +16,8 @@ const FACTORIES = {
   'anthropic-api': anthropicApi,
   openai,
   'openai-compatible': openai, // same wire protocol, different base_url
+  'cheaper-inference': hosted,
+  freeai: hosted,
   ollama,
   'codex-cli': codexCli,
 };

@@ -281,6 +281,26 @@ policy:
 
 // ---- config / --version / --help / bare invocation ---------------------------------------------
 
+test('installed CLI recognizes both hosted providers and filters them by trust', (t) => {
+  if (skipReason) return t.skip(skipReason);
+  const configPath = path.join(workDir, 'hosted.yaml');
+  fs.writeFileSync(configPath, `models:
+  coding: { provider: freeai, id: 'auto/coding:free', trust: untrusted }
+  review: { provider: cheaper-inference, id: gpt-4.1-mini, trust: untrusted }
+roles:
+  advisor: [coding, review]
+`);
+  const env = { CONSULTUM_CONFIG: configPath, FREEAI_API_KEY: '', CHEAPER_INFERENCE_API_KEY: '' };
+  const result = runCli(['config'], { env });
+  assert.equal(result.status, 0);
+  const { models } = JSON.parse(result.stdout);
+  assert.equal(models.coding.provider, 'freeai');
+  assert.equal(models.review.provider, 'cheaper-inference');
+  const refused = runCli(['consult', '--sensitive', '--json'], { input: 'private question', env });
+  assert.equal(refused.status, 11);
+  assert.equal(JSON.parse(refused.stderr).error.kind, 'refused-by-policy');
+});
+
 test('config command exits 0 and emits parseable JSON matching the loaded config', (t) => {
   if (skipReason) return t.skip(skipReason);
   // GIVEN the minimal config WHEN `consultum config` runs THEN it exits 0 and stdout is valid JSON

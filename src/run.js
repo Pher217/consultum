@@ -62,12 +62,13 @@ export function runWithStdin(cmd, args, { cwd, timeoutMs, input = '', env } = {}
 
 // POST JSON with a timeout. Throws on network error, non-2xx, or unparseable body — never returns
 // silently on failure. Uses the built-in global fetch (Node >=20).
-export async function httpPostJson(url, body, { headers = {}, timeoutMs } = {}) {
+export async function httpPostJson(url, body, { headers = {}, timeoutMs, redirect = 'follow' } = {}) {
   const controller = new AbortController();
   const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     const res = await fetch(url, {
       method: 'POST',
+      redirect,
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
       signal: controller.signal,

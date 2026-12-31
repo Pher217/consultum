@@ -67,14 +67,16 @@ policy:
 ```
 
 `trust: local | trusted | untrusted` is user-assigned and provider-neutral. Sensitive ⇒ `local`+`trusted` only.
-Valid `provider` values: `anthropic-cli`, `anthropic-api`, `openai`, `openai-compatible`, `ollama`, `codex-cli`.
+Valid `provider` values: `anthropic-cli`, `anthropic-api`, `openai`, `openai-compatible`, `cheaper-inference`, `freeai`, `ollama`, `codex-cli`.
 
-## Provider adapters (v0.1 ships six)
+## Provider adapters (v0.1 ships eight)
 
 | Adapter | Auth | Read-only invocation |
 |---|---|---|
 | `anthropic-cli` | file-based OAuth token (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN`) or `ANTHROPIC_API_KEY` | request-shaped / no tools (default); `--permission-mode plan` + scoped `--tools` only if explicitly enabled |
 | `openai` / `openai-compatible` | `OPENAI_API_KEY` + base URL | request-shaped |
+| `cheaper-inference` | `CHEAPER_INFERENCE_API_KEY` | Chat Completions at `https://api.cheaperinference.com/v1`, no tools |
+| `freeai` | `FREEAI_API_KEY` | Chat Completions at `https://www.freeai.com/api/v1`, no tools |
 | `ollama` | none (localhost) / Ollama cloud | request-shaped |
 | `codex-cli` | ChatGPT subscription via `codex` | `-s read-only` + `--skip-git-repo-check` + prompt on **stdin via `codex exec -`** (keeps it off argv). NOTE: `-s read-only` is a **read-capable agent**, not no-tools — prefer `openai` for a request-shaped OpenAI advisor. |
 

@@ -2,7 +2,9 @@
 // resolved here via node_modules/consultum in the throwaway install dir) type-check a realistic
 // consumer under --strict. This file is never executed — pack-contract.mjs only runs `tsc --noEmit`
 // over it. It must never import from the source repo; only from the installed package name.
-import { consult, consultumTool, loadConfig, type StructuredRecommendation } from 'consultum';
+import { consult, consultumTool, loadConfig, type ProviderName, type StructuredRecommendation } from 'consultum';
+
+const hosted: ProviderName[] = ['cheaper-inference', 'freeai'];
 
 async function useConsult(): Promise<void> {
   const rec: StructuredRecommendation = await consult({
