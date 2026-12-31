@@ -9,6 +9,7 @@ import { consult } from './consult.js';
 import { loadConfig, discoverConfigPath, resolveAdvisorChain, resolveCurator, TRUST_VALUES } from './config.js';
 import { ConsultumError, KIND, EXIT } from './errors.js';
 import { defaultRuntime } from './run.js';
+import { hostedPreset } from './providers/hosted.js';
 
 const USAGE = `consultum — an advisory channel for delegated AI workers
 
@@ -604,6 +605,8 @@ export function emitError(e, flags, err) {
 // provider (CLI adapters, cloud Ollama tags, or an Ollama host that didn't return a tag list) — see
 // isUsable() and the runDoctor footnote below.
 async function defaultProbe(model) {
+  const preset = hostedPreset(model);
+  if (preset) return httpAuthedStatus(model, preset.base, preset.keyEnv, '/models');
   if (model.provider === 'ollama') {
     const base = (model.baseUrl || 'http://localhost:11434').replace(/\/$/, '');
     return ollamaStatus(base, model.id);
@@ -676,7 +679,11 @@ function credentialPresent(model, envName) {
 async function httpAuthedStatus(model, base, envName, reachPath) {
   const reach = await httpReachable(base.replace(/\/$/, '') + reachPath);
   if (!reach.reachable) return { status: reach.status, detail: reach.detail };
-  if (!credentialPresent(model, envName)) return { status: 'not-authed', detail: `${envName} not set and no api_key_file` };
+  if (hostedPreset(model)) {
+    if (!process.env[envName]?.trim()) return { status: 'not-authed', detail: `${envName} not set` };
+  } else if (!credentialPresent(model, envName)) {
+    return { status: 'not-authed', detail: `${envName} not set and no api_key_file` };
+  }
   // Reachability + local credential PRESENCE is all we checked — the exact model id was never sent to
   // the provider (doing so would require an authenticated call, which doctor deliberately avoids). So
   // this is 'ok-unverified', not 'ok': a wrong or retired id (e.g. a typo'd `gpt-4o`) will fail at

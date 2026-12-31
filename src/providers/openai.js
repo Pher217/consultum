@@ -10,14 +10,20 @@ import { resolveCredential } from '../credential.js';
 const DEFAULT_BASE = 'https://api.openai.com';
 const DEFAULT_TIMEOUT_MS = 240_000;
 
-export function create(model, deps) {
-  const base = (model.baseUrl || DEFAULT_BASE).replace(/\/$/, '');
-  const keyEnv = model.apiKeyEnv || 'OPENAI_API_KEY';
+export function create(model, deps, preset = null) {
+  const base = preset?.base || `${(model.baseUrl || DEFAULT_BASE).replace(/\/$/, '')}/v1`;
+  const keyEnv = preset?.keyEnv || model.apiKeyEnv || 'OPENAI_API_KEY';
+  const label = preset ? model.provider : 'openai';
   return {
-    provider: model.provider, // 'openai' or 'openai-compatible'
+    provider: model.provider,
     model,
     async invoke(prompt, { timeoutMs = model.timeoutMs || DEFAULT_TIMEOUT_MS, system } = {}) {
-      const key = resolveCredential({ envName: keyEnv, filePath: model.apiKeyFile, configDir: model.configDir, label: `${model.name} api key` });
+      const credential = resolveCredential({
+        envName: keyEnv, filePath: preset ? null : model.apiKeyFile,
+        configDir: model.configDir, label: `${model.name} api key`,
+      });
+      const key = preset ? credential?.trim() : credential;
+      if (preset && !key) throw new ConsultumError(KIND.PROVIDER_ERROR, `${label}: ${keyEnv} not set`);
       if (!key) throw new ConsultumError(KIND.PROVIDER_ERROR, `no API key for model ${model.id} (${keyEnv} not set and no api_key_file)`);
       const messages = [];
       if (system) messages.push({ role: 'system', content: system });
@@ -25,17 +31,23 @@ export function create(model, deps) {
       let data;
       try {
         data = await deps.httpPostJson(
-          `${base}/v1/chat/completions`,
+          `${base}/chat/completions`,
           { model: model.id, messages, stream: false },
-          { headers: { Authorization: `Bearer ${key}` }, timeoutMs },
+          { headers: { Authorization: `Bearer ${key}` }, timeoutMs, ...(preset && { redirect: 'error' }) },
         );
       } catch (err) {
         // Redact the CAUSE too, not just the message: the raw provider error can carry the key (e.g.
         // a URL with the token), and whole-error logging would surface `err.cause` verbatim.
-        throw new ConsultumError(KIND.PROVIDER_ERROR, `openai (${model.id}) failed: ${redactSecrets(err.message)}`, { cause: new Error(redactSecrets(String((err && err.message) || err))) });
+        const message = String(err?.message || err);
+        const detail = redactSecrets(preset ? message.replaceAll(key, '[REDACTED]') : message);
+        throw new ConsultumError(KIND.PROVIDER_ERROR, `${label} (${model.id}) failed: ${detail}`, { cause: new Error(detail) });
       }
-      const text = (data?.choices?.[0]?.message?.content || '').trim();
-      if (!text) throw new ConsultumError(KIND.PROVIDER_ERROR, `openai (${model.id}) returned no content`);
+      const choice = data?.choices?.[0];
+      if (preset && (data?.error || (choice?.finish_reason && choice.finish_reason !== 'stop'))) {
+        throw new ConsultumError(KIND.PROVIDER_ERROR, `${label} (${model.id}) returned an incomplete reply`);
+      }
+      const text = (choice?.message?.content || '').trim();
+      if (!text) throw new ConsultumError(KIND.PROVIDER_ERROR, `${label} (${model.id}) returned no content`);
       const u = data.usage;
       const usage = u ? { promptTokens: u.prompt_tokens ?? null, completionTokens: u.completion_tokens ?? null } : undefined;
       return usage ? { text, usage } : { text };

@@ -42,6 +42,31 @@ consultum doctor          # checks reachability + local auth for every provider;
 echo "Why is my nightly job dropping rows?" | consultum consult
 ```
 
+### Hosted Chat Completions
+
+To use Cheaper Inference or FreeAI, set the matching environment variable and select the
+model in `consultum.yaml`. In this example only `coding` is an advisor. Change the advisor to
+`review` to use the other service.
+
+```yaml
+models:
+  coding: { provider: freeai, id: 'auto/coding:free', trust: untrusted }
+  review: { provider: cheaper-inference, id: gpt-4.1-mini, trust: untrusted }
+roles:
+  advisor: [coding]
+```
+
+- [Cheaper Inference](https://www.cheaperinference.com/docs) reads `CHEAPER_INFERENCE_API_KEY`. The example model is paid.
+- [FreeAI](https://www.freeai.com/docs) reads `FREEAI_API_KEY`. The coding route selects a backend per request. Some [providers may train on the submitted context](https://www.freeai.com/privacy).
+
+Each preset fixes the endpoint and key name. Omit host overrides and credential files.
+For custom settings use `openai-compatible` with an explicit `base_url` and `api_key_env`.
+`consultum doctor` probes every configured host without sending credentials.
+
+Every advisor reached in a fallback chain can receive the question and context packet.
+Keep private data out of hosted requests. With both models marked `untrusted`, the example
+refuses sensitive requests.
+
 ### The stdin protocol
 
 Question and context always arrive on **stdin**, never argv — argv leaks to any other process on

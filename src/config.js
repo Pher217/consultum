@@ -10,6 +10,7 @@ import os from 'os';
 import path from 'path';
 import YAML from 'yaml';
 import { ConsultumError, KIND } from './errors.js';
+import { hostedPreset } from './providers/hosted.js';
 
 export const TRUST_VALUES = ['local', 'trusted', 'untrusted'];
 // A sensitive request may only reach these trust classes — never a third-party (`untrusted`).
@@ -20,6 +21,8 @@ const KNOWN_PROVIDERS = new Set([
   'anthropic-api',
   'openai',
   'openai-compatible',
+  'cheaper-inference',
+  'freeai',
   'ollama',
   'codex-cli',
 ]);
@@ -178,6 +181,7 @@ function normalizeConfig(raw, filename) {
       // directory of the config file — credential file paths resolve relative to it (stamped by loadConfig)
       configDir: null,
     };
+    hostedPreset(models[name]);
   }
 
   const roles = raw.roles && typeof raw.roles === 'object' ? raw.roles : {};
@@ -341,7 +345,10 @@ export function applyEnvOverrides(config, env = process.env) {
     const id = env[`CONSULTUM_MODEL_${key}_ID`];
     if (id) model.id = id;
     const baseUrl = env[`CONSULTUM_MODEL_${key}_BASE_URL`];
-    if (baseUrl) model.baseUrl = baseUrl;
+    if (baseUrl) {
+      hostedPreset({ ...model, baseUrl });
+      model.baseUrl = baseUrl;
+    }
   }
   return config;
 }

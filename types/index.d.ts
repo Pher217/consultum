@@ -9,6 +9,8 @@ export type ProviderName =
   | 'anthropic-api'
   | 'openai'
   | 'openai-compatible'
+  | 'cheaper-inference'
+  | 'freeai'
   | 'ollama'
   | 'codex-cli';
 
